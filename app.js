@@ -1,6 +1,6 @@
 // =====================================================
 //  PEGA AQUÍ LA URL DE TU APLICACIÓN WEB (termina en /exec)
-const URL_DEL_APPS_SCRIPT = 'PEGA_AQUI_LA_URL';
+const URL_DEL_APPS_SCRIPT = 'https://script.google.com/macros/s/AKfycby1WZokHWxJxel8FyKIWwfRlWBtaM10BSFkHnan0LBsAXqW_gS8YahcAYizSrMbnkn3/exec';
 //  Símbolo de moneda que se muestra en los montos
 const MONEDA = 'S/';
 // =====================================================
