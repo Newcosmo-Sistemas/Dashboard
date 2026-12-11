@@ -1,6 +1,6 @@
 // =====================================================
 //  PEGA AQUÍ LA URL DE TU APLICACIÓN WEB (termina en /exec)
-const URL_DEL_APPS_SCRIPT = 'PEGA_AQUI_LA_URL';
+const URL_DEL_APPS_SCRIPT = 'https://script.google.com/macros/s/AKfycbxRpEzfX46sfkfjA8qqLKKG56xzZen1MCMLydOB3dztj6maDiB3keOLkvlTINeSzdA8/exec';
 //  Símbolo de moneda que se muestra en los montos
 const MONEDA = 'S/';
 //  Código de país para los botones de WhatsApp (51 = Perú)
