@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#4f46e5">
+  <title>CRM Dashboard</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <script>
+    // Aplica el tema antes de pintar para evitar el parpadeo
+    try {
+      var t = localStorage.getItem('crm_tema');
+      if (t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark');
+    } catch (e) {}
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.441.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased">
+  <a href="#contenido" class="saltar">Saltar al contenido</a>
+
+  <!-- LOGIN -->
+  <div id="login" class="hidden min-h-screen flex items-center justify-center p-4 bg-slate-900">
+    <form id="loginForm" class="w-full max-w-sm bg-white rounded-2xl p-8 shadow-2xl login-card">
+      <div class="w-12 h-12 rounded-xl bg-indigo-600 text-white flex items-center justify-center mb-4">
+        <i data-lucide="lock"></i>
+      </div>
+      <h1 class="text-xl font-bold">Acceso al CRM</h1>
+      <p class="text-sm text-slate-500 mb-6">Ingresa con tu usuario y clave.</p>
+      <label for="usuario" class="label">Usuario</label>
+      <input id="usuario" type="text" class="input mb-3" autocomplete="username" autocapitalize="none" required>
+      <label for="clave" class="label">Clave</label>
+      <input id="clave" type="password" class="input" autocomplete="current-password" required>
+      <p id="loginError" class="text-sm text-red-600 mt-2" role="alert"></p>
+      <button type="submit" class="btn-primary w-full justify-center mt-4">Entrar</button>
+    </form>
+  </div>
+
+  <!-- APLICACIÓN -->
+  <div id="app" class="hidden min-h-screen">
+    <div id="overlay" class="hidden fixed inset-0 bg-black/40 z-20 md:hidden"></div>
+
+    <aside id="sidebar" class="fixed inset-y-0 left-0 w-64 bg-slate-900 text-slate-300 z-30 flex flex-col -translate-x-full md:translate-x-0 transition-transform" aria-label="Menú principal">
+      <div class="px-6 py-5 text-white font-bold text-lg flex items-center gap-2">
+        <i data-lucide="layout-dashboard"></i> Mi CRM
+      </div>
+      <nav class="flex-1 px-3 space-y-1">
+        <button class="nav-item" data-view="resumen"><i data-lucide="bar-chart-3"></i> Resumen</button>
+        <button class="nav-item" data-view="clientes"><i data-lucide="users"></i> Clientes</button>
+        <button class="nav-item" data-view="ventas"><i data-lucide="kanban-square"></i> Pipeline</button>
+        <button class="nav-item" data-view="reuniones"><i data-lucide="calendar"></i> Reuniones</button>
+        <button class="nav-item" data-view="tareas"><i data-lucide="check-square"></i> Tareas</button>
+        <button class="nav-item" data-view="datos"><i data-lucide="database"></i> Importar / Exportar</button>
+        <button class="nav-item hidden" id="navAdmin" data-view="admin"><i data-lucide="shield"></i> Administración</button>
+      </nav>
+      <div class="p-3 space-y-1 border-t border-slate-800">
+        <p id="yo" class="px-3 py-2 text-xs text-slate-400"></p>
+        <button id="btnClave" class="nav-item"><i data-lucide="key-round"></i> Cambiar mi clave</button>
+        <button id="btnSalir" class="nav-item"><i data-lucide="log-out"></i> Cerrar sesión</button>
+      </div>
+    </aside>
+
+    <div class="md:ml-64">
+      <header class="sticky top-0 z-10 bg-white/90 backdrop-blur border-b border-slate-200 px-4 md:px-8 py-3 flex items-center gap-2">
+        <button id="btnMenu" class="btn-icon md:hidden" aria-label="Abrir menú"><i data-lucide="menu"></i></button>
+        <h2 id="titulo" class="text-lg font-semibold flex-1">Resumen</h2>
+        <span id="sync" class="hidden sync-chip" role="status"><span class="mini-spinner"></span> Sincronizando…</span>
+        <button id="btnTema" class="btn-icon" title="Cambiar tema" aria-label="Cambiar entre tema claro y oscuro"><i data-lucide="moon"></i></button>
+        <button id="btnRefrescar" class="btn-icon" title="Actualizar datos" aria-label="Actualizar datos"><i data-lucide="refresh-cw"></i></button>
+        <button id="btnNuevo" class="btn-primary"><i data-lucide="plus"></i> <span id="btnNuevoTexto">Nuevo</span></button>
+      </header>
+
+      <main id="contenido" class="p-4 md:p-8" tabindex="-1">
+
+        <!-- RESUMEN -->
+        <section id="view-resumen" class="view space-y-6">
+          <div class="rango" data-rango="resumen">
+            <span class="text-sm text-slate-500">Ventas con cierre entre</span>
+            <input type="date" class="input w-40" data-desde aria-label="Desde">
+            <input type="date" class="input w-40" data-hasta aria-label="Hasta">
+            <button class="btn-secondary" data-limpiar-rango>Limpiar</button>
+          </div>
+          <div id="kpis" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            <div class="card">
+              <h3 class="font-semibold mb-3">Ventas por etapa (monto)</h3>
+              <div class="relative h-64"><canvas id="grafico" role="img" aria-label="Gráfico de ventas por etapa"></canvas></div>
+            </div>
+            <div class="card">
+              <h3 class="font-semibold mb-3">Ingresos ganados por mes</h3>
+              <div class="relative h-64"><canvas id="graficoMes" role="img" aria-label="Gráfico de ingresos ganados por mes"></canvas></div>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            <div class="card">
+              <h3 class="font-semibold mb-3">Próximas reuniones</h3>
+              <ul id="proximas" class="space-y-3"></ul>
+            </div>
+            <div class="card">
+              <h3 class="font-semibold mb-3">Tareas de hoy y vencidas</h3>
+              <ul id="tareasHoy" class="space-y-3"></ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- CLIENTES -->
+        <section id="view-clientes" class="view hidden space-y-4">
+          <div class="flex flex-col sm:flex-row gap-3">
+            <input id="buscar" type="search" class="input flex-1" placeholder="Buscar por nombre, empresa, email o teléfono" aria-label="Buscar clientes">
+            <select id="filtroEstado" class="input sm:w-48" aria-label="Filtrar por estado">
+              <option value="">Todos los estados</option>
+              <option>Prospecto</option>
+              <option>Activo</option>
+              <option>Inactivo</option>
+            </select>
+          </div>
+          <div class="rango" data-rango="clientes">
+            <span class="text-sm text-slate-500">Registrados entre</span>
+            <input type="date" class="input w-40" data-desde aria-label="Desde">
+            <input type="date" class="input w-40" data-hasta aria-label="Hasta">
+            <button class="btn-secondary" data-limpiar-rango>Limpiar</button>
+          </div>
+          <div class="card !p-0 overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead class="bg-slate-100 text-left text-slate-600">
+                <tr>
+                  <th class="td" aria-sort="none"><button class="orden" data-orden="Nombre">Nombre</button></th>
+                  <th class="td">Contacto</th>
+                  <th class="td"><button class="orden" data-orden="Estado">Estado</button></th>
+                  <th class="td"><button class="orden" data-orden="FechaRegistro">Registro</button></th>
+                  <th class="td">Notas</th>
+                  <th class="td text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="tablaClientes"></tbody>
+            </table>
+          </div>
+          <div id="pagClientes" class="pager"></div>
+        </section>
+
+        <!-- PIPELINE -->
+        <section id="view-ventas" class="view hidden space-y-4">
+          <div class="rango" data-rango="ventas">
+            <span class="text-sm text-slate-500">Cierre estimado entre</span>
+            <input type="date" class="input w-40" data-desde aria-label="Desde">
+            <input type="date" class="input w-40" data-hasta aria-label="Hasta">
+            <button class="btn-secondary" data-limpiar-rango>Limpiar</button>
+          </div>
+          <p class="text-sm text-slate-500">Arrastra una tarjeta a otra columna o usa su selector de etapa. <strong id="totalPipeline"></strong></p>
+          <div id="kanban" class="flex gap-4 overflow-x-auto pb-4"></div>
+        </section>
+
+        <!-- REUNIONES -->
+        <section id="view-reuniones" class="view hidden space-y-4">
+          <div class="flex flex-col sm:flex-row gap-3">
+            <select id="filtroReunion" class="input sm:w-56" aria-label="Filtrar reuniones">
+              <option value="Pendiente">Pendientes</option>
+              <option value="Realizada">Realizadas</option>
+              <option value="Cancelada">Canceladas</option>
+              <option value="">Todas</option>
+            </select>
+          </div>
+          <div class="rango" data-rango="reuniones">
+            <span class="text-sm text-slate-500">Entre</span>
+            <input type="date" class="input w-40" data-desde aria-label="Desde">
+            <input type="date" class="input w-40" data-hasta aria-label="Hasta">
+            <button class="btn-secondary" data-limpiar-rango>Limpiar</button>
+          </div>
+          <div id="listaReuniones" class="space-y-3"></div>
+          <div id="pagReuniones" class="pager"></div>
+        </section>
+
+        <!-- TAREAS -->
+        <section id="view-tareas" class="view hidden space-y-4 max-w-3xl">
+          <form id="tareaRapida" class="card flex flex-col sm:flex-row gap-3">
+            <input name="Descripcion" class="input flex-1" placeholder="Anota un pendiente o una nota rápida" aria-label="Descripción" required maxlength="5000">
+            <select name="Prioridad" class="input sm:w-32" aria-label="Prioridad">
+              <option>Alta</option><option selected>Media</option><option>Baja</option>
+            </select>
+            <input name="FechaLimite" type="date" class="input sm:w-44" aria-label="Fecha límite">
+            <button class="btn-primary justify-center">Agregar</button>
+          </form>
+          <div class="rango" data-rango="tareas">
+            <span class="text-sm text-slate-500">Límite entre</span>
+            <input type="date" class="input w-40" data-desde aria-label="Desde">
+            <input type="date" class="input w-40" data-hasta aria-label="Hasta">
+            <label class="text-sm flex items-center gap-1"><input type="checkbox" id="verCompletadas" checked> Ver completadas</label>
+            <button class="btn-secondary" data-limpiar-rango>Limpiar</button>
+          </div>
+          <ul id="listaTareas" class="space-y-2"></ul>
+        </section>
+
+        <!-- IMPORTAR / EXPORTAR -->
+        <section id="view-datos" class="view hidden space-y-6 max-w-3xl">
+          <div class="card">
+            <h3 class="font-semibold mb-1">Exportar a CSV</h3>
+            <p class="text-sm text-slate-500 mb-3">Descarga cada pestaña para abrirla en Excel o Google Sheets.</p>
+            <div class="flex flex-wrap gap-2">
+              <button class="btn-secondary" data-exportar="Clientes"><i data-lucide="download"></i> Clientes</button>
+              <button class="btn-secondary" data-exportar="Ventas"><i data-lucide="download"></i> Ventas</button>
+              <button class="btn-secondary" data-exportar="Reuniones"><i data-lucide="download"></i> Reuniones</button>
+              <button class="btn-secondary" data-exportar="Tareas"><i data-lucide="download"></i> Tareas</button>
+            </div>
+          </div>
+          <div class="card solo-editar">
+            <h3 class="font-semibold mb-1">Importar desde CSV</h3>
+            <p class="text-sm text-slate-500 mb-3">La primera fila debe tener los nombres de las columnas (usa "Plantilla" para ver el formato). Acepta coma o punto y coma, y fechas como 2026-12-31 o 31/12/2026. Los clientes con un email ya existente se omiten.</p>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <select id="impHoja" class="input" aria-label="Pestaña de destino">
+                <option>Clientes</option><option>Ventas</option><option>Reuniones</option><option>Tareas</option>
+              </select>
+              <input id="impArchivo" type="file" accept=".csv,text/csv" class="input sm:col-span-2" aria-label="Archivo CSV">
+            </div>
+            <div class="flex gap-2 mt-3">
+              <button id="btnImportar" class="btn-primary"><i data-lucide="upload"></i> Importar</button>
+              <button id="btnPlantilla" class="btn-secondary">Plantilla</button>
+            </div>
+            <div id="impResultado" class="mt-3 text-sm" aria-live="polite"></div>
+          </div>
+        </section>
+
+        <!-- ADMINISTRACIÓN -->
+        <section id="view-admin" class="view hidden space-y-4">
+          <div class="flex gap-2" role="tablist">
+            <button class="btn-secondary" data-admin="usuarios">Usuarios</button>
+            <button class="btn-secondary" data-admin="historial">Historial</button>
+            <button class="btn-secondary" data-admin="papelera">Papelera</button>
+          </div>
+          <div class="card !p-0 overflow-x-auto"><div id="adminContenido"></div></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL GENERAL -->
+  <dialog id="modal" class="rounded-2xl p-0 w-[min(32rem,calc(100%-2rem))] shadow-2xl" aria-labelledby="modalTitulo">
+    <form id="modalForm" class="p-6">
+      <h3 id="modalTitulo" class="text-lg font-semibold mb-4"></h3>
+      <div id="modalCampos" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+      <p id="modalError" class="text-sm text-red-600 mt-3" role="alert"></p>
+      <div class="flex justify-end gap-2 mt-5">
+        <button type="button" id="btnCancelar" class="btn-secondary">Cancelar</button>
+        <button type="submit" class="btn-primary">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- FICHA DE CLIENTE -->
+  <dialog id="ficha" class="rounded-2xl p-0 w-[min(48rem,calc(100%-2rem))] max-h-[90vh] shadow-2xl" aria-labelledby="fichaTitulo">
+    <div id="fichaContenido" class="p-6"></div>
+  </dialog>
+
+  <!-- USUARIO (ADMIN) -->
+  <dialog id="modalUsuario" class="rounded-2xl p-0 w-[min(28rem,calc(100%-2rem))] shadow-2xl" aria-labelledby="usuarioTitulo">
+    <form id="usuarioForm" class="p-6 space-y-3">
+      <h3 id="usuarioTitulo" class="text-lg font-semibold"></h3>
+      <div><label class="label" for="u_Usuario">Usuario</label><input id="u_Usuario" class="input" required pattern="[a-z0-9._@\-]{3,60}" title="3 a 60 caracteres: minúsculas, números . _ @ -"></div>
+      <div><label class="label" for="u_Nombre">Nombre</label><input id="u_Nombre" class="input" maxlength="80"></div>
+      <div><label class="label" for="u_Rol">Rol</label>
+        <select id="u_Rol" class="input"><option value="lector">Lector (solo ve)</option><option value="editor">Editor (crea y edita)</option><option value="admin">Administrador</option></select></div>
+      <label class="text-sm flex items-center gap-2"><input type="checkbox" id="u_Activo" checked> Activo</label>
+      <div><label class="label" for="u_Clave">Clave <span id="u_ayuda" class="font-normal text-slate-500"></span></label><input id="u_Clave" type="password" class="input" minlength="8" autocomplete="new-password"></div>
+      <p id="usuarioError" class="text-sm text-red-600" role="alert"></p>
+      <div class="flex justify-end gap-2"><button type="button" class="btn-secondary" data-cerrar="modalUsuario">Cancelar</button><button class="btn-primary">Guardar</button></div>
+    </form>
+  </dialog>
+
+  <!-- CAMBIAR CLAVE -->
+  <dialog id="modalClave" class="rounded-2xl p-0 w-[min(26rem,calc(100%-2rem))] shadow-2xl" aria-labelledby="claveTitulo">
+    <form id="claveForm" class="p-6 space-y-3">
+      <h3 id="claveTitulo" class="text-lg font-semibold">Cambiar mi clave</h3>
+      <div><label class="label" for="c_Actual">Clave actual</label><input id="c_Actual" type="password" class="input" required autocomplete="current-password"></div>
+      <div><label class="label" for="c_Nueva">Clave nueva (mínimo 8 caracteres)</label><input id="c_Nueva" type="password" class="input" required minlength="8" autocomplete="new-password"></div>
+      <div><label class="label" for="c_Repetir">Repite la clave nueva</label><input id="c_Repetir" type="password" class="input" required minlength="8" autocomplete="new-password"></div>
+      <p id="claveError" class="text-sm text-red-600" role="alert"></p>
+      <div class="flex justify-end gap-2"><button type="button" class="btn-secondary" data-cerrar="modalClave">Cancelar</button><button class="btn-primary">Cambiar</button></div>
+    </form>
+  </dialog>
+
+  <!-- CONFIRMAR -->
+  <dialog id="confirmar" class="rounded-2xl p-0 w-[min(24rem,calc(100%-2rem))] shadow-2xl" aria-labelledby="confirmarTexto">
+    <form method="dialog" class="p-6">
+      <p id="confirmarTexto" class="mb-5"></p>
+      <div class="flex justify-end gap-2">
+        <button value="no" class="btn-secondary">Cancelar</button>
+        <button value="ok" id="confirmarOk" class="btn-danger" autofocus>Eliminar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- CARGA Y AVISOS -->
+  <dialog id="spinner" aria-label="Cargando"><div class="spinner"></div><span>Conectando con Google Sheets…</span></dialog>
+  <div id="toast" class="hidden" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
