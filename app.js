@@ -1,6 +1,6 @@
 // =====================================================
 //  PEGA AQUÍ LA URL DE TU APLICACIÓN WEB (termina en /exec)
-const URL_DEL_APPS_SCRIPT = 'PEGA_AQUI_LA_URL';
+const URL_DEL_APPS_SCRIPT = 'https://script.google.com/macros/s/AKfycbzces368fbKj7axl6qNEwUrFab7tdJaKrNVVEH8KnaiWEN9W-yJPBNYHKExbrLE_wKh3g/exec';
 //  Valores por defecto. La marca real de cada cliente (nombre, logo, color, moneda y
 //  código de país) se configura dentro del CRM: Administración > Configuración.
 let MONEDA = 'S/';
