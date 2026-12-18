@@ -1,6 +1,6 @@
 // =====================================================
 //  PEGA AQUÍ LA URL DE TU APLICACIÓN WEB (termina en /exec)
-const URL_DEL_APPS_SCRIPT = 'https://script.google.com/macros/s/AKfycbzces368fbKj7axl6qNEwUrFab7tdJaKrNVVEH8KnaiWEN9W-yJPBNYHKExbrLE_wKh3g/exec';
+const URL_DEL_APPS_SCRIPT = 'PEGA_AQUI_LA_URL';
 //  Valores por defecto. La marca real de cada cliente (nombre, logo, color, moneda y
 //  código de país) se configura dentro del CRM: Administración > Configuración.
 let MONEDA = 'S/';
@@ -972,7 +972,19 @@ function pintarAdmin() {
       fila('Titular', esc(l.cliente || '—')) + fila('Última verificación', esc(l.verificada || '—')) +
       (esSuper() ? fila('Clave de licencia', esc(l.clave || '—')) + fila('ID de instalación', esc(l.instancia || '—')) : '') +
       `</tbody></table><div class="p-4 space-y-2">${l.mensaje ? `<p class="text-sm">${esc(l.mensaje)}</p>` : ''}${l.contacto ? `<p class="text-sm text-slate-500">${esc(l.contacto)}</p>` : ''}
-      <button class="btn-secondary" data-accion="licencia-verificar"><i data-lucide="refresh-cw"></i> Verificar ahora</button></div>`;
+      ${l.local ? '' : '<button class="btn-secondary" data-accion="licencia-verificar"><i data-lucide="refresh-cw"></i> Verificar ahora</button>'}</div>` +
+      (esSuper() && l.local ? `<form id="licForm" class="p-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-3xl">
+        <div class="sm:col-span-2"><p class="text-sm font-medium">Gestión de la licencia (solo superadmin)</p></div>
+        <div><label class="label" for="lic_cliente">Titular</label><input id="lic_cliente" class="input" maxlength="80" value="${esc(l.cliente || '')}"></div>
+        <div><label class="label" for="lic_plan">Plan</label><select id="lic_plan" class="input">${(l.planes || []).map((x) => `<option value="${esc(x.plan)}" ${x.plan === l.plan ? 'selected' : ''}>${esc(x.plan)} (${x.dias} días)</option>`).join('')}</select></div>
+        <div><label class="label" for="lic_dias">Días de validez desde hoy (opcional)</label><input id="lic_dias" class="input" inputmode="numeric" pattern="[0-9]{1,4}" placeholder="Vacío = lo que dura el plan"></div>
+        <div><label class="label" for="lic_vence">o fecha exacta de vencimiento (opcional)</label><input id="lic_vence" type="date" class="input"></div>
+        <p id="licError" class="sm:col-span-2 text-sm text-red-600" role="alert"></p>
+        <div class="sm:col-span-2 flex flex-wrap gap-2">
+          <button class="btn-primary" data-accion="lic-aplicar" type="button">Aplicar y activar</button>
+          <button class="btn-secondary" data-accion="lic-renovar" type="button">Renovar (suma el plan)</button>
+          <button class="btn-secondary" data-accion="lic-activar" type="button">Activar</button>
+          <button class="btn-secondary" data-accion="lic-suspender" type="button">Desactivar</button></div></form>` : '');
   } else {
     html = tabla(['Eliminado', 'Por', 'Pestaña', 'Elemento', ''], adm.papelera.map((p) => `<tr class="border-t border-slate-100">
       <td class="td whitespace-nowrap">${esc(p.Fecha)}</td><td class="td">${esc(p.Usuario)}</td><td class="td">${esc(p.Hoja)}</td><td class="td">${esc(p.Etiqueta)}</td>
@@ -1147,6 +1159,21 @@ document.addEventListener('click', async (e) => {
       }
       break;
     case 'restaurar': restaurarRegistro(hoja, id); break;
+    case 'lic-aplicar': case 'lic-renovar': case 'lic-activar': case 'lic-suspender': {
+      const acc = { 'lic-aplicar': 'aplicar', 'lic-renovar': 'renovar', 'lic-activar': 'activar', 'lic-suspender': 'suspender' }[accion];
+      const data = { accion: acc };
+      if (acc === 'aplicar') {
+        data.plan = $('lic_plan').value; data.cliente = $('lic_cliente').value;
+        data.dias = $('lic_dias').value.trim(); data.vence = $('lic_vence').value;
+      }
+      $('licError').textContent = '';
+      const ok = await ejecutar(async () => { licencia = await api({ action: 'licenciaGuardar', token: token(), data }); }, { onError: (e) => { $('licError').textContent = e.message; } });
+      if (ok) {
+        aplicarRol(); pintarBanner(); pintar(); pintarAdmin();
+        avisar({ aplicar: 'Licencia aplicada y activa', renovar: 'Licencia renovada', activar: 'Licencia activada', suspender: 'Licencia desactivada' }[acc]);
+      }
+      break;
+    }
     case 'licencia-verificar': {
       const ok = await ejecutar(async () => { licencia = await api({ action: 'licencia', token: token() }); });
       if (ok) {
