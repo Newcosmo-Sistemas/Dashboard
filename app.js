@@ -1,6 +1,6 @@
 // =====================================================
 //  PEGA AQUÍ LA URL DE TU APLICACIÓN WEB (termina en /exec)
-const URL_DEL_APPS_SCRIPT = 'https://script.google.com/macros/s/AKfycbxRpEzfX46sfkfjA8qqLKKG56xzZen1MCMLydOB3dztj6maDiB3keOLkvlTINeSzdA8/exec';
+const URL_DEL_APPS_SCRIPT = 'PEGA_AQUI_LA_URL';
 //  Valores por defecto. La marca real de cada cliente (nombre, logo, color, moneda y
 //  código de país) se configura dentro del CRM: Administración > Configuración.
 let MONEDA = 'S/';
@@ -411,6 +411,8 @@ function aplicarRol() {
   $('yo').textContent = yo ? `${yo.nombre} · ${yo.rol}` : '';
   $('btnClave').classList.toggle('hidden', esSuper());
   $('navAdmin').classList.toggle('hidden', !esAdmin());
+  $('tabAcceso').classList.toggle('hidden', !(esSuper() && licencia && licencia.local));
+  if (!(esSuper() && licencia && licencia.local) && adminSub === 'acceso') adminSub = 'usuarios';
   $('tareaRapida').classList.toggle('hidden', !puedeEditar());
   document.querySelectorAll('.solo-editar').forEach((el) => el.classList.toggle('hidden', !puedeEditar()));
   if (yo && vista === 'admin' && !esAdmin()) navegar('resumen');
@@ -931,7 +933,7 @@ async function importarCSV() {
 async function cargarAdmin(sub) {
   if (sub) adminSub = sub;
   document.querySelectorAll('[data-admin]').forEach((b) => b.classList.toggle('activo', b.dataset.admin === adminSub));
-  if (adminSub === 'config' || adminSub === 'licencia') { pintarAdmin(); return; }
+  if (adminSub === 'config' || adminSub === 'licencia' || adminSub === 'acceso') { pintarAdmin(); return; }
   const cuerpo = { action: adminSub, token: token() };
   if (adminSub === 'historial') cuerpo.limite = 300;
   await ejecutar(async () => { adm[adminSub] = await api(cuerpo); });
@@ -962,6 +964,14 @@ function pintarAdmin() {
       <div><label class="label" for="cfg_PaisTelefono">Código de país (WhatsApp)</label><input id="cfg_PaisTelefono" class="input" inputmode="numeric" pattern="[0-9]{1,4}" required value="${esc(config.PaisTelefono)}"></div>
       <p id="configError" class="sm:col-span-2 text-sm text-red-600" role="alert"></p>
       <div class="sm:col-span-2"><button class="btn-primary">Guardar configuración</button></div></form>`;
+  } else if (adminSub === 'acceso' && esSuper() && licencia && licencia.local) {
+    html = `<form id="accesoForm" class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-3xl" autocomplete="off">
+      <div class="sm:col-span-2"><p class="text-sm">Tu usuario actual: <strong>${esc(licencia.usuarioSuper || '')}</strong>. Este acceso es solo tuyo: no aparece en la lista de usuarios del cliente.</p></div>
+      <div class="sm:col-span-2"><label class="label" for="ac_actual">Clave actual</label><input id="ac_actual" type="password" class="input" required autocomplete="current-password"></div>
+      <div><label class="label" for="ac_usuario">Usuario nuevo (opcional)</label><input id="ac_usuario" class="input" maxlength="30" autocomplete="off" placeholder="4 a 30: letras, números . _ -"></div>
+      <div><label class="label" for="ac_nueva">Clave nueva (opcional, mínimo 12)</label><input id="ac_nueva" type="password" class="input" minlength="12" autocomplete="new-password"></div>
+      <p id="accesoError" class="sm:col-span-2 text-sm text-red-600" role="alert"></p>
+      <div class="sm:col-span-2"><button class="btn-primary">Guardar mi acceso</button></div></form>`;
   } else if (adminSub === 'licencia') {
     const l = licencia || {};
     const fila = (k, v) => `<tr class="border-t border-slate-100"><td class="td text-slate-500 w-48">${k}</td><td class="td">${v}</td></tr>`;
@@ -1192,6 +1202,17 @@ document.addEventListener('change', (e) => {
 });
 
 document.addEventListener('submit', async (e) => {
+  if (e.target.id === 'accesoForm') {
+    e.preventDefault();
+    const data = { actual: $('ac_actual').value, usuario: $('ac_usuario').value, nueva: $('ac_nueva').value };
+    $('accesoError').textContent = '';
+    const ok = await ejecutar(async () => {
+      const r = await api({ action: 'superadminAcceso', data, token: token() });
+      licencia.usuarioSuper = r.usuario;
+    }, { onError: (err) => { $('accesoError').textContent = err.message; } });
+    if (ok) { avisar('Tu acceso se actualizó'); pintarAdmin(); }
+    return;
+  }
   if (e.target.id !== 'configForm') return;
   e.preventDefault();
   const data = {
