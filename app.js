@@ -89,8 +89,8 @@ const $ = (id) => document.getElementById(id);
 const token = () => { try { return sessionStorage.getItem('crm_token'); } catch (e) { return null; } };
 const esSuper = () => !!yo && yo.rol === 'superadmin';
 const esAdmin = () => !!yo && (yo.rol === 'admin' || yo.rol === 'superadmin');
-// Sin licencia vigente el sistema queda en solo lectura (el superadmin puede editar siempre)
-const puedeEditar = () => !!yo && yo.rol !== 'lector' && (esSuper() || !licencia || licencia.vigente);
+// Solo si el instalador eligió MODO_VENCIDO='solo_lectura' se bloquea la edición (el superadmin puede editar siempre)
+const puedeEditar = () => !!yo && yo.rol !== 'lector' && (esSuper() || !licencia || !licencia.bloquea);
 
 // Todo texto que venga de la hoja pasa por aquí antes de insertarse en el HTML
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) =>
@@ -299,9 +299,9 @@ function pintarBanner() {
   let texto = '', tipo = '';
   if (yo && licencia) {
     if (!licencia.vigente) {
-      tipo = esSuper() ? 'aviso' : 'error';
+      tipo = esSuper() || !licencia.bloquea ? 'aviso' : 'error';
       texto = (esSuper() ? 'Licencia no vigente (tú sigues pudiendo editar). ' : '') + licencia.mensaje;
-    } else if (esAdmin() && licencia.dias !== null && licencia.dias <= 7) {
+    } else if (licencia.dias !== null && licencia.dias <= (licencia.avisoDias ?? 7)) {
       tipo = 'aviso';
       texto = `Tu plan ${licencia.plan} vence ${licencia.dias === 0 ? 'hoy' : `en ${licencia.dias} día${licencia.dias === 1 ? '' : 's'}`} (${fecha(licencia.vence)}). ${licencia.contacto || ''}`;
     }
