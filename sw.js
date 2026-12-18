@@ -1,6 +1,6 @@
 // Service worker: permite instalar el CRM y abrir la interfaz sin conexión.
 // Los datos NUNCA se guardan en caché: las llamadas a Google siempre van a la red.
-const CACHE = 'crm-v3e';
+const CACHE = 'crm-v3f';
 const BASE = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
