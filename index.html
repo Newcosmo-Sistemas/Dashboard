@@ -28,10 +28,11 @@
   <!-- LOGIN -->
   <div id="login" class="hidden min-h-screen flex items-center justify-center p-4 bg-slate-900">
     <form id="loginForm" class="w-full max-w-sm bg-white rounded-2xl p-8 shadow-2xl login-card">
-      <div class="w-12 h-12 rounded-xl bg-indigo-600 text-white flex items-center justify-center mb-4">
+      <img id="loginLogo" class="hidden h-12 mb-4 object-contain" alt="" referrerpolicy="no-referrer">
+      <div id="loginIcono" class="w-12 h-12 rounded-xl bg-indigo-600 text-white flex items-center justify-center mb-4">
         <i data-lucide="lock"></i>
       </div>
-      <h1 class="text-xl font-bold">Acceso al CRM</h1>
+      <h1 id="loginTitulo" class="text-xl font-bold">Acceso al CRM</h1>
       <p class="text-sm text-slate-500 mb-6">Ingresa con tu usuario y clave.</p>
       <label for="usuario" class="label">Usuario</label>
       <input id="usuario" type="text" class="input mb-3" autocomplete="username" autocapitalize="none" required>
@@ -48,7 +49,8 @@
 
     <aside id="sidebar" class="fixed inset-y-0 left-0 w-64 bg-slate-900 text-slate-300 z-30 flex flex-col -translate-x-full md:translate-x-0 transition-transform" aria-label="Menú principal">
       <div class="px-6 py-5 text-white font-bold text-lg flex items-center gap-2">
-        <i data-lucide="layout-dashboard"></i> Mi CRM
+        <img id="marcaLogo" class="hidden h-8 w-8 rounded object-contain bg-white" alt="" referrerpolicy="no-referrer">
+        <span id="marcaIcono"><i data-lucide="layout-dashboard"></i></span> <span id="marcaNombre" class="truncate">Mi CRM</span>
       </div>
       <nav class="flex-1 px-3 space-y-1">
         <button class="nav-item" data-view="resumen"><i data-lucide="bar-chart-3"></i> Resumen</button>
@@ -77,6 +79,7 @@
       </header>
 
       <main id="contenido" class="p-4 md:p-8" tabindex="-1">
+        <div id="bannerLicencia" class="hidden banner" role="status"></div>
 
         <!-- RESUMEN -->
         <section id="view-resumen" class="view space-y-6">
@@ -231,6 +234,8 @@
             <button class="btn-secondary" data-admin="usuarios">Usuarios</button>
             <button class="btn-secondary" data-admin="historial">Historial</button>
             <button class="btn-secondary" data-admin="papelera">Papelera</button>
+            <button class="btn-secondary" data-admin="config">Configuración</button>
+            <button class="btn-secondary" data-admin="licencia">Licencia</button>
           </div>
           <div class="card !p-0 overflow-x-auto"><div id="adminContenido"></div></div>
         </section>
