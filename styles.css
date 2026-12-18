@@ -1,3 +1,5 @@
+/* La clase hidden siempre gana (si no, reglas como #toast{display:flex} la anulan) */
+.hidden { display: none !important; }
 /* Componentes propios (CSS normal: no depende de la compilación de Tailwind) */
 :root {
   --primario: #4f46e5;
