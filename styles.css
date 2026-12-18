@@ -1,0 +1,105 @@
+/* Componentes propios (CSS normal: no depende de la compilación de Tailwind) */
+:root {
+  --primario: #4f46e5;
+  --surface: #fff; --texto: #1e293b; --suave: #64748b; --linea: #e2e8f0;
+  --campo: #fff; --columna: #f1f5f9; --hover: #f1f5f9;
+}
+html.dark {
+  --surface: #1e293b; --texto: #e2e8f0; --suave: #94a3b8; --linea: #334155;
+  --campo: #0f172a; --columna: #0f172a; --hover: #334155;
+  color-scheme: dark;
+}
+
+.card { background: var(--surface); border: 1px solid var(--linea); border-radius: 1rem; padding: 1.25rem; }
+.input { box-sizing: border-box; width: 100%; border: 1px solid var(--linea); border-radius: .6rem; padding: .55rem .75rem; background: var(--campo); color: var(--texto); font-size: .9rem; }
+.input:focus, button:focus-visible, a:focus-visible { outline: 2px solid var(--primario); outline-offset: 2px; }
+.label { display: block; font-size: .8rem; font-weight: 600; color: var(--suave); margin-bottom: .25rem; }
+.td { padding: .75rem 1rem; vertical-align: top; }
+.rango { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.saltar { position: absolute; left: -999px; top: 0; background: var(--primario); color: #fff; padding: .5rem 1rem; z-index: 100; }
+.saltar:focus { left: 0; }
+
+.btn-primary, .btn-secondary, .btn-danger { display: inline-flex; align-items: center; gap: .4rem; border-radius: .6rem; padding: .5rem 1rem; font-size: .875rem; font-weight: 600; cursor: pointer; }
+.btn-primary { background: var(--primario); color: #fff; }
+.btn-primary:hover { background: color-mix(in srgb, var(--primario) 85%, #000); }
+.btn-primary:disabled { opacity: .6; cursor: wait; }
+.btn-secondary { border: 1px solid var(--linea); background: var(--surface); color: var(--texto); }
+.btn-secondary:hover { background: var(--hover); }
+.btn-secondary.activo { background: var(--primario); color: #fff; border-color: var(--primario); }
+.btn-danger { background: #dc2626; color: #fff; }
+.btn-danger:hover { background: #b91c1c; }
+.btn-icon { display: inline-flex; padding: .4rem; border-radius: .5rem; color: var(--suave); cursor: pointer; }
+.btn-icon:hover { background: var(--hover); color: var(--texto); }
+.orden { font-weight: 600; cursor: pointer; }
+.orden:hover { text-decoration: underline; }
+.enlace { color: var(--primario); font-weight: 600; cursor: pointer; text-align: left; }
+.enlace:hover { text-decoration: underline; }
+html.dark .enlace { color: color-mix(in srgb, var(--primario) 45%, #fff); }
+
+.nav-item { display: flex; width: 100%; align-items: center; gap: .75rem; padding: .6rem .75rem; border-radius: .6rem; font-size: .9rem; cursor: pointer; }
+.nav-item:hover { background: #1e293b; color: #fff; }
+.nav-item.activo { background: var(--primario); color: #fff; }
+.lucide { width: 1.1rem; height: 1.1rem; flex-shrink: 0; }
+
+.badge { display: inline-block; border-radius: 999px; padding: .1rem .6rem; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+.badge-verde { background: #dcfce7; color: #166534; }
+.badge-ambar { background: #fef3c7; color: #92400e; }
+.badge-rojo  { background: #fee2e2; color: #991b1b; }
+.badge-gris  { background: #e2e8f0; color: #475569; }
+html.dark .badge-verde { background: #14532d; color: #bbf7d0; }
+html.dark .badge-ambar { background: #78350f; color: #fde68a; }
+html.dark .badge-rojo  { background: #7f1d1d; color: #fecaca; }
+html.dark .badge-gris  { background: #334155; color: #cbd5e1; }
+
+.columna { min-width: 17rem; width: 17rem; background: var(--columna); border-radius: .9rem; padding: .75rem; flex-shrink: 0; }
+.columna.sobre { outline: 2px dashed var(--primario); }
+.tarjeta { background: var(--surface); border: 1px solid var(--linea); border-radius: .7rem; padding: .75rem; margin-top: .6rem; cursor: grab; }
+.tarjeta.pendiente { opacity: .6; }
+
+.pager { display: flex; align-items: center; justify-content: center; gap: .75rem; font-size: .85rem; color: var(--suave); }
+
+dialog { background: var(--surface); color: var(--texto); border: 0; }
+dialog::backdrop { background: rgba(15, 23, 42, .5); }
+#ficha { overflow-y: auto; }
+.linea-tiempo { border-left: 2px solid var(--linea); padding-left: .9rem; }
+.linea-tiempo li { position: relative; margin-bottom: .75rem; }
+.linea-tiempo li::before { content: ''; position: absolute; left: -1.28rem; top: .35rem; width: .55rem; height: .55rem; border-radius: 50%; background: var(--primario); }
+
+/* El spinner es un <dialog> modal: queda por encima de todo y bloquea dobles clics */
+#spinner { border: 0; background: transparent; color: #fff; text-align: center; font-weight: 600; outline: none; }
+#spinner[open] { display: flex; flex-direction: column; align-items: center; gap: .75rem; }
+.spinner { width: 3rem; height: 3rem; border: 4px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: girar .8s linear infinite; }
+.mini-spinner { display: inline-block; width: .8rem; height: .8rem; border: 2px solid #c7d2fe; border-top-color: var(--primario); border-radius: 50%; animation: girar .8s linear infinite; }
+.sync-chip { display: inline-flex; align-items: center; gap: .4rem; font-size: .75rem; color: var(--suave); }
+@keyframes girar { to { transform: rotate(360deg); } }
+
+#toast { position: fixed; bottom: 1rem; right: 1rem; left: 1rem; margin-left: auto; max-width: 24rem; padding: .8rem 1rem; border-radius: .7rem; color: #fff; background: #166534; z-index: 9999; font-size: .875rem; display: flex; gap: .75rem; align-items: center; justify-content: space-between; }
+#toast.error { background: #b91c1c; }
+#toast.aviso { background: #b45309; }
+.toast-btn { font-weight: 700; text-decoration: underline; color: #fff; cursor: pointer; white-space: nowrap; }
+
+/* Tema oscuro para las utilidades de Tailwind que usa la interfaz */
+html.dark body, html.dark .bg-slate-50 { background: #0b1220; color: var(--texto); }
+html.dark .text-slate-800 { color: #e2e8f0; }
+html.dark .bg-white\/90 { background: rgba(15, 23, 42, .9); }
+html.dark .login-card { background: var(--surface); }
+html.dark .border-slate-200, html.dark .border-slate-100 { border-color: var(--linea); }
+html.dark .bg-slate-100 { background: #0f172a; }
+html.dark .text-slate-600, html.dark .text-slate-500 { color: #94a3b8; }
+html.dark .text-slate-400 { color: #64748b; }
+html.dark .text-red-600 { color: #f87171; }
+html.dark .hover\:bg-slate-50:hover { background: #172033; }
+
+/* Color de marca aplicado a las utilidades de Tailwind */
+.bg-indigo-600 { background-color: var(--primario) !important; }
+.text-indigo-600 { color: var(--primario) !important; }
+.border-indigo-500 { border-color: var(--primario) !important; }
+.bg-indigo-50 { background-color: color-mix(in srgb, var(--primario) 12%, transparent) !important; }
+html.dark .text-indigo-600 { color: color-mix(in srgb, var(--primario) 45%, #fff) !important; }
+html.dark .bg-indigo-50 { background-color: color-mix(in srgb, var(--primario) 30%, transparent) !important; }
+
+.banner { padding: .75rem 1rem; border-radius: .7rem; margin-bottom: 1rem; font-size: .875rem; font-weight: 600; }
+.banner.aviso { background: #fef3c7; color: #92400e; }
+.banner.error { background: #fee2e2; color: #991b1b; }
+html.dark .banner.aviso { background: #78350f; color: #fde68a; }
+html.dark .banner.error { background: #7f1d1d; color: #fecaca; }
