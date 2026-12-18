@@ -1,6 +1,6 @@
 // =====================================================
 //  PEGA AQUÍ LA URL DE TU APLICACIÓN WEB (termina en /exec)
-const URL_DEL_APPS_SCRIPT = 'https://script.google.com/macros/s/AKfycbxRpEzfX46sfkfjA8qqLKKG56xzZen1MCMLydOB3dztj6maDiB3keOLkvlTINeSzdA8/exec';
+const URL_DEL_APPS_SCRIPT = 'PEGA_AQUI_LA_URL';
 //  Valores por defecto. La marca real de cada cliente (nombre, logo, color, moneda y
 //  código de país) se configura dentro del CRM: Administración > Configuración.
 let MONEDA = 'S/';
@@ -969,7 +969,7 @@ function pintarAdmin() {
       <div class="sm:col-span-2"><p class="text-sm">Tu usuario actual: <strong>${esc(licencia.usuarioSuper || '')}</strong>. Este acceso es solo tuyo: no aparece en la lista de usuarios del cliente.</p></div>
       <div class="sm:col-span-2"><label class="label" for="ac_actual">Clave actual</label><input id="ac_actual" type="password" class="input" required autocomplete="current-password"></div>
       <div><label class="label" for="ac_usuario">Usuario nuevo (opcional)</label><input id="ac_usuario" class="input" maxlength="30" autocomplete="off" placeholder="4 a 30: letras, números . _ -"></div>
-      <div><label class="label" for="ac_nueva">Clave nueva (opcional, mínimo 12)</label><input id="ac_nueva" type="password" class="input" minlength="12" autocomplete="new-password"></div>
+      <div><label class="label" for="ac_nueva">Clave nueva (opcional, mínimo 8)</label><input id="ac_nueva" type="password" class="input" minlength="8" autocomplete="new-password"></div>
       <p id="accesoError" class="sm:col-span-2 text-sm text-red-600" role="alert"></p>
       <div class="sm:col-span-2"><button class="btn-primary">Guardar mi acceso</button></div></form>`;
   } else if (adminSub === 'licencia') {
