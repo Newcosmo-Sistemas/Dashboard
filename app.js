@@ -1,10 +1,10 @@
 // =====================================================
 //  PEGA AQUÍ LA URL DE TU APLICACIÓN WEB (termina en /exec)
-const URL_DEL_APPS_SCRIPT = 'https://script.google.com/macros/s/AKfycbxRpEzfX46sfkfjA8qqLKKG56xzZen1MCMLydOB3dztj6maDiB3keOLkvlTINeSzdA8/exec';
-//  Símbolo de moneda que se muestra en los montos
-const MONEDA = 'S/';
-//  Código de país para los botones de WhatsApp (51 = Perú)
-const PAIS_TELEFONO = '51';
+const URL_DEL_APPS_SCRIPT = 'PEGA_AQUI_LA_URL';
+//  Valores por defecto. La marca real de cada cliente (nombre, logo, color, moneda y
+//  código de país) se configura dentro del CRM: Administración > Configuración.
+let MONEDA = 'S/';
+let PAIS_TELEFONO = '51';
 //  Probabilidad de cierre por etapa (para el pipeline ponderado)
 const PROBABILIDAD = { 'Nuevo Lead': 0.1, 'Contactado': 0.25, 'Propuesta': 0.5, 'Negociación': 0.75 };
 //  Al crear una reunión, ¿marcar por defecto "crear evento en Google Calendar"?
@@ -81,12 +81,16 @@ let orden = { col: 'Nombre', dir: 1 };
 const pag = { clientes: 1, reuniones: 1 };
 let adminSub = 'usuarios';
 const adm = { usuarios: [], historial: [], papelera: [] };
+let config = null;        // marca del cliente
+let licencia = null;      // estado de la licencia
 
 // ---------- Utilidades ----------
 const $ = (id) => document.getElementById(id);
 const token = () => { try { return sessionStorage.getItem('crm_token'); } catch (e) { return null; } };
-const puedeEditar = () => !!yo && yo.rol !== 'lector';
-const esAdmin = () => !!yo && yo.rol === 'admin';
+const esSuper = () => !!yo && yo.rol === 'superadmin';
+const esAdmin = () => !!yo && (yo.rol === 'admin' || yo.rol === 'superadmin');
+// Sin licencia vigente el sistema queda en solo lectura (el superadmin puede editar siempre)
+const puedeEditar = () => !!yo && yo.rol !== 'lector' && (esSuper() || !licencia || licencia.vigente);
 
 // Todo texto que venga de la hoja pasa por aquí antes de insertarse en el HTML
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) =>
@@ -140,7 +144,8 @@ function badge(texto) {
     Activo: 'verde', Ganado: 'verde', Realizada: 'verde', Baja: 'gris',
     Prospecto: 'ambar', Pendiente: 'ambar', Media: 'ambar',
     Alta: 'rojo', Perdido: 'rojo', Cancelada: 'rojo',
-    admin: 'rojo', editor: 'ambar', lector: 'gris'
+    admin: 'rojo', superadmin: 'rojo', editor: 'ambar', lector: 'gris',
+    Activa: 'verde', Propia: 'verde', Vencida: 'rojo', Suspendida: 'rojo', Invalida: 'rojo', 'Sin verificar': 'ambar'
   }[texto] || 'gris';
   return `<span class="badge badge-${color}">${esc(texto)}</span>`;
 }
@@ -200,7 +205,7 @@ async function api(cuerpo) {
   let json;
   try {
     // GET para leer, POST para todo lo demás. text/plain evita el preflight CORS.
-    const lectura = cuerpo.action === 'getAll' || cuerpo.action === 'sync';
+    const lectura = ['getAll', 'sync', 'publico'].includes(cuerpo.action);
     const respuesta = lectura
       ? await fetch(`${URL_DEL_APPS_SCRIPT}?${new URLSearchParams({ action: cuerpo.action, token: cuerpo.token || '', t: Date.now() })}`)
       : await fetch(URL_DEL_APPS_SCRIPT, {
@@ -231,7 +236,7 @@ async function ejecutar(fn, { enSegundoPlano = false, onError } = {}) {
     else {
       avisar(e.message, 'error');
       if (onError) onError(e);
-      if (e.code === 'CONFLICTO') recargarSilencioso();
+      if (e.code === 'CONFLICTO' || e.code === 'LICENCIA') recargarSilencioso();
     }
     return false;
   } finally {
@@ -243,8 +248,66 @@ function aplicarDatos(r) {
   db = r.datos;
   rev = r.rev;
   yo = r.yo;
+  config = r.config;
+  licencia = r.licencia;
+  aplicarMarca(config);
   aplicarRol();
+  pintarBanner();
   pintar();
+}
+
+// ---------- Marca del cliente y licencia ----------
+function aplicarMarca(c, guardar = true) {
+  if (!c || !/^#[0-9a-f]{6}$/i.test(c.ColorPrimario)) return;
+  MONEDA = c.Moneda || MONEDA;
+  PAIS_TELEFONO = c.PaisTelefono || PAIS_TELEFONO;
+  document.title = c.Empresa;
+  document.documentElement.style.setProperty('--primario', c.ColorPrimario);
+  const tema = document.querySelector('meta[name=theme-color]');
+  if (tema) tema.content = c.ColorPrimario;
+  $('marcaNombre').textContent = c.Empresa;
+  $('loginTitulo').textContent = c.Empresa;
+  const conLogo = /^https:\/\//i.test(c.LogoURL || '');
+  [['marcaLogo', 'marcaIcono'], ['loginLogo', 'loginIcono']].forEach(([img, icono]) => {
+    const el = $(img);
+    if (conLogo) { el.src = c.LogoURL; el.alt = 'Logo de ' + c.Empresa; } else el.removeAttribute('src');
+    el.classList.toggle('hidden', !conLogo);
+    $(icono).classList.toggle('hidden', conLogo);
+  });
+  if (guardar) { try { localStorage.setItem('crm_marca', JSON.stringify(c)); } catch (e) { /* sin almacenamiento */ } }
+}
+
+// Si el logo no carga, se vuelve al icono
+[['marcaLogo', 'marcaIcono'], ['loginLogo', 'loginIcono']].forEach(([img, icono]) => {
+  $(img).addEventListener('error', () => { $(img).classList.add('hidden'); $(icono).classList.remove('hidden'); });
+});
+
+async function cargarMarcaInicial() {
+  try { const g = localStorage.getItem('crm_marca'); if (g) aplicarMarca(JSON.parse(g), false); } catch (e) { /* sin marca guardada */ }
+  if (!URL_DEL_APPS_SCRIPT.startsWith('https://')) return;
+  try { aplicarMarca((await api({ action: 'publico' })).config); } catch (e) { /* se usa la marca guardada */ }
+}
+
+function luminancia(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function pintarBanner() {
+  const b = $('bannerLicencia');
+  let texto = '', tipo = '';
+  if (yo && licencia) {
+    if (!licencia.vigente) {
+      tipo = esSuper() ? 'aviso' : 'error';
+      texto = (esSuper() ? 'Licencia no vigente (tú sigues pudiendo editar). ' : '') + licencia.mensaje;
+    } else if (esAdmin() && licencia.dias !== null && licencia.dias <= 7) {
+      tipo = 'aviso';
+      texto = `Tu plan ${licencia.plan} vence ${licencia.dias === 0 ? 'hoy' : `en ${licencia.dias} día${licencia.dias === 1 ? '' : 's'}`} (${fecha(licencia.vence)}). ${licencia.contacto || ''}`;
+    }
+  }
+  b.textContent = texto;
+  b.className = texto ? `banner ${tipo}` : 'hidden banner';
 }
 
 const cargarDatos = () => ejecutar(async () => aplicarDatos(await api({ action: 'getAll', token: token() })));
@@ -325,7 +388,9 @@ async function restaurarRegistro(hoja, id) {
 function bloquear(mensaje) {
   try { sessionStorage.removeItem('crm_token'); } catch (e) { /* sin almacenamiento */ }
   yo = null;
+  licencia = null;
   editando = null;
+  $('bannerLicencia').className = 'hidden banner';
   db = vacioDb();
   rev = 0;
   document.querySelectorAll('dialog[open]').forEach((d) => d.close());
@@ -344,6 +409,7 @@ function abrirApp() {
 
 function aplicarRol() {
   $('yo').textContent = yo ? `${yo.nombre} · ${yo.rol}` : '';
+  $('btnClave').classList.toggle('hidden', esSuper());
   $('navAdmin').classList.toggle('hidden', !esAdmin());
   $('tareaRapida').classList.toggle('hidden', !puedeEditar());
   document.querySelectorAll('.solo-editar').forEach((el) => el.classList.toggle('hidden', !puedeEditar()));
@@ -865,6 +931,7 @@ async function importarCSV() {
 async function cargarAdmin(sub) {
   if (sub) adminSub = sub;
   document.querySelectorAll('[data-admin]').forEach((b) => b.classList.toggle('activo', b.dataset.admin === adminSub));
+  if (adminSub === 'config' || adminSub === 'licencia') { pintarAdmin(); return; }
   const cuerpo = { action: adminSub, token: token() };
   if (adminSub === 'historial') cuerpo.limite = 300;
   await ejecutar(async () => { adm[adminSub] = await api(cuerpo); });
@@ -886,6 +953,26 @@ function pintarAdmin() {
     html = tabla(['Fecha', 'Usuario', 'Acción', 'Pestaña', 'Detalle'], adm.historial.map((h) => `<tr class="border-t border-slate-100">
       <td class="td whitespace-nowrap">${esc(h.Fecha)}</td><td class="td">${esc(h.Usuario)}</td><td class="td">${esc(h.Accion)}</td>
       <td class="td">${esc(h.Hoja)}</td><td class="td">${esc(h.Detalle)}</td></tr>`).join(''));
+  } else if (adminSub === 'config' && config) {
+    html = `<form id="configForm" class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-3xl">
+      <div class="sm:col-span-2"><label class="label" for="cfg_Empresa">Nombre de la empresa</label><input id="cfg_Empresa" class="input" maxlength="60" required value="${esc(config.Empresa)}"></div>
+      <div class="sm:col-span-2"><label class="label" for="cfg_LogoURL">Logo (dirección https:// de una imagen; opcional)</label><input id="cfg_LogoURL" type="url" class="input" maxlength="500" placeholder="https://..." value="${esc(config.LogoURL)}"></div>
+      <div><label class="label" for="cfg_ColorPrimario">Color principal</label><input id="cfg_ColorPrimario" type="color" class="input !p-1 h-10" value="${esc(config.ColorPrimario)}"></div>
+      <div><label class="label" for="cfg_Moneda">Símbolo de moneda</label><input id="cfg_Moneda" class="input" maxlength="6" required value="${esc(config.Moneda)}"></div>
+      <div><label class="label" for="cfg_PaisTelefono">Código de país (WhatsApp)</label><input id="cfg_PaisTelefono" class="input" inputmode="numeric" pattern="[0-9]{1,4}" required value="${esc(config.PaisTelefono)}"></div>
+      <p id="configError" class="sm:col-span-2 text-sm text-red-600" role="alert"></p>
+      <div class="sm:col-span-2"><button class="btn-primary">Guardar configuración</button></div></form>`;
+  } else if (adminSub === 'licencia') {
+    const l = licencia || {};
+    const fila = (k, v) => `<tr class="border-t border-slate-100"><td class="td text-slate-500 w-48">${k}</td><td class="td">${v}</td></tr>`;
+    const dias = l.dias === null || l.dias === undefined ? '' : ` (${l.dias >= 0 ? 'faltan ' + l.dias : 'venció hace ' + (-l.dias)} días)`;
+    html = '<table class="w-full text-sm"><tbody>' +
+      fila('Plan', esc(l.plan || '—')) + fila('Estado', badge(l.estado || 'Sin verificar')) +
+      fila('Vence', l.vence ? esc(fecha(l.vence)) + esc(dias) : 'Sin vencimiento') +
+      fila('Titular', esc(l.cliente || '—')) + fila('Última verificación', esc(l.verificada || '—')) +
+      (esSuper() ? fila('Clave de licencia', esc(l.clave || '—')) + fila('ID de instalación', esc(l.instancia || '—')) : '') +
+      `</tbody></table><div class="p-4 space-y-2">${l.mensaje ? `<p class="text-sm">${esc(l.mensaje)}</p>` : ''}${l.contacto ? `<p class="text-sm text-slate-500">${esc(l.contacto)}</p>` : ''}
+      <button class="btn-secondary" data-accion="licencia-verificar"><i data-lucide="refresh-cw"></i> Verificar ahora</button></div>`;
   } else {
     html = tabla(['Eliminado', 'Por', 'Pestaña', 'Elemento', ''], adm.papelera.map((p) => `<tr class="border-t border-slate-100">
       <td class="td whitespace-nowrap">${esc(p.Fecha)}</td><td class="td">${esc(p.Usuario)}</td><td class="td">${esc(p.Hoja)}</td><td class="td">${esc(p.Etiqueta)}</td>
@@ -1060,6 +1147,14 @@ document.addEventListener('click', async (e) => {
       }
       break;
     case 'restaurar': restaurarRegistro(hoja, id); break;
+    case 'licencia-verificar': {
+      const ok = await ejecutar(async () => { licencia = await api({ action: 'licencia', token: token() }); });
+      if (ok) {
+        aplicarRol(); pintarBanner(); pintar(); pintarAdmin();
+        avisar(licencia.vigente ? 'Licencia verificada' : 'La licencia no está vigente', licencia.vigente ? '' : 'aviso');
+      }
+      break;
+    }
   }
 });
 
@@ -1067,6 +1162,28 @@ document.addEventListener('change', (e) => {
   const { tarea, etapaDe } = e.target.dataset;
   if (tarea) mutar('Tareas', tarea, { Completada: e.target.checked });
   if (etapaDe) mutar('Ventas', etapaDe, { Etapa: e.target.value });
+});
+
+document.addEventListener('submit', async (e) => {
+  if (e.target.id !== 'configForm') return;
+  e.preventDefault();
+  const data = {
+    Empresa: $('cfg_Empresa').value, LogoURL: $('cfg_LogoURL').value, ColorPrimario: $('cfg_ColorPrimario').value,
+    Moneda: $('cfg_Moneda').value, PaisTelefono: $('cfg_PaisTelefono').value
+  };
+  if (luminancia(data.ColorPrimario) > 0.25) {
+    $('configError').textContent = 'Ese color es demasiado claro: el texto blanco de los botones no se leería. Elige uno más oscuro.';
+    return;
+  }
+  const ok = await ejecutar(async () => {
+    const r = await api({ action: 'configGuardar', data, token: token() });
+    config = r.config;
+    aplicarMarca(config);
+    sincronizarRev(r.rev);
+    recrearGraficos();
+    pintar();
+  }, { onError: (err) => { $('configError').textContent = err.message; } });
+  if (ok) avisar('Configuración guardada');
 });
 
 $('btnImportar').addEventListener('click', importarCSV);
@@ -1116,6 +1233,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) sinc
 // ---------- Inicio ----------
 $('btnTema').innerHTML = `<i data-lucide="${oscuro() ? 'sun' : 'moon'}"></i>`;
 iconos();
+cargarMarcaInicial();
 if (!URL_DEL_APPS_SCRIPT.startsWith('https://')) {
   bloquear('Falta configurar URL_DEL_APPS_SCRIPT en app.js');
 } else if (token()) {
